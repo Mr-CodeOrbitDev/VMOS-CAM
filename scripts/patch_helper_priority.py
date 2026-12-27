@@ -17,8 +17,8 @@ if "nb_priority" in s:
 i = s.index("pid_t spawn(const std::vector<std::string>& argv")
 j = s.index("prctl(PR_SET_PDEATHSIG", i)
 j = s.rindex("\n", i, j) + 1
-s = s[:j] + "    // nb_priority: see scripts/patch_helper_priority.py\n"
-         "    if (argv[0].find(\"libbinderd.so\") != std::string::npos) (void)setpriority(PRIO_PROCESS, 0, -10);\n" + s[j:]
+s = (s[:j] + "    // nb_priority: see scripts/patch_helper_priority.py\n"
+     "    if (argv[0].find(\"libbinderd.so\") != std::string::npos) (void)setpriority(PRIO_PROCESS, 0, -10);\n" + s[j:])
 if "#include <sys/resource.h>" not in s:
     s = s.replace("#include <sys/prctl.h>\n", "#include <sys/prctl.h>\n#include <sys/resource.h>\n", 1)
 open(path, "w", encoding="utf-8", newline="\n").write(s)
