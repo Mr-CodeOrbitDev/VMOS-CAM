@@ -1,5 +1,5 @@
 """Downloads the app NestBox puts in every machine into app/src/main/assets/guest/common,
-builds the VDashboard launcher, and adjusts the setup screen.
+builds the VDashboard launcher, and removes the setup screen from app start.
 
   CPU Info  (Apache-2.0, github.com/kamgurgul/cpu-info, F-Droid's build): device information
 
@@ -28,12 +28,11 @@ for name, url, sha in APPS:
 
 subprocess.run(["bash", os.path.join(HERE, "build_dashboard.sh"), os.environ["ANDROID_HOME"]], check=True)
 
-# The 32-process limit came with Android 12 (API 31): older phones must not be blocked on that step.
-setup = os.path.join(HERE, "../app/src/main/java/app/nestbox/ui/screens/SetupScreen.kt")
-code = open(setup, encoding="utf-8").read()
-old = "else done[c.key] == true }"
-new = 'else done[c.key] == true || (c.key == "processes" && android.os.Build.VERSION.SDK_INT < 31) }'
+# Start on Home: the phone setup screen is not part of this app.
+root = os.path.join(HERE, "../app/src/main/java/app/nestbox/ui/NestboxRoot.kt")
+code = open(root, encoding="utf-8").read()
+old = "startDestination = if (vm.setupFinished) Routes.Home else Routes.Setup"
 if code.count(old) != 1:
-    raise SystemExit("SetupScreen.kt: line to change not found")
-open(setup, "w", encoding="utf-8", newline="\n").write(code.replace(old, new))
-print("patched SetupScreen.kt")
+    raise SystemExit("NestboxRoot.kt: line to change not found")
+open(root, "w", encoding="utf-8", newline="\n").write(code.replace(old, "startDestination = Routes.Home"))
+print("patched NestboxRoot.kt")
