@@ -1,0 +1,66 @@
+name: Import and Build APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  UPSTREAM: rifatrajbd/NestBox-An-Android-Emulator-Support-Lineage-OS
+  UPSTREAM_SHA: fe19a5a019ecd87f87d49c0611125c717d1ed848
+  WAYONDROID_SHA: a45f80b
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Import source (first run only)
+        run: |
+          if [ -d app ]; then echo "Source already present"; exit 0; fi
+          git init -q /tmp/up
+          git -C /tmp/up fetch -q --depth 1 "https://github.com/$UPSTREAM.git" "$UPSTREAM_SHA"
+          git -C /tmp/up archive FETCH_HEAD | tar -x --exclude='.github' -C .
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -qm "Import NestBox $UPSTREAM_SHA (GPL-3.0, by rifatrajbd)"
+          git push origin HEAD:main
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install SDK packages
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "platforms;android-35" "cmake;3.22.1" "ndk;28.2.13676358"
+
+      - name: Build engine libraries
+        run: |
+          python3 scripts/fetch_engines.py
+          mkdir -p build/src
+          curl -fL -o build/wayondroid.tar.gz "https://codeload.github.com/yoro1836/wayondroid/tar.gz/$WAYONDROID_SHA"
+          tar -xzf build/wayondroid.tar.gz -C build/src
+          SRC=$(echo "$PWD"/build/src/wayondroid-*)
+          bash scripts/build_tawcroot.sh "$SRC" "$ANDROID_HOME/ndk/28.2.13676358"
+          bash scripts/build_helper.sh "$SRC" "$ANDROID_HOME"
+          python3 scripts/fetch_preload.py
+
+      - name: Build APK
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VMOS-CAM-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
